@@ -1,0 +1,70 @@
+services:
+  # 2.2 Конфигурация сервиса db
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - notes-data:/var/lib/postgresql/data
+    networks:
+      - notes-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # 2.3 Конфигурация сервиса backend
+  backend:
+    build:
+      context: app/backend
+      dockerfile: Dockerfile
+      network: host
+      args:
+        - HTTP_PROXY=${HTTP_PROXY:-}
+        - HTTPS_PROXY=${HTTPS_PROXY:-}
+        - http_proxy=${HTTP_PROXY:-}
+        - https_proxy=${HTTPS_PROXY:-}
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_started
+    networks:
+      - notes-net
+    restart: unless-stopped
+
+  # 2.4 Конфигурация сервиса frontend
+  frontend:
+    build:
+      context: app/frontend
+      dockerfile: Dockerfile
+      network: host
+      args:
+        - HTTP_PROXY=${HTTP_PROXY:-}
+        - HTTPS_PROXY=${HTTPS_PROXY:-}
+        - http_proxy=${HTTP_PROXY:-}
+        - https_proxy=${HTTPS_PROXY:-}
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - notes-net
+    restart: unless-stopped
+
+# 2.1 Общие сети и тома
+networks:
+  notes-net:
+    driver: bridge
+
+volumes:
+  notes-data:
